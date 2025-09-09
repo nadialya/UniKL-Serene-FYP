@@ -1,0 +1,384 @@
+<?php
+// Start the session
+session_start();
+
+// Check if the user is logged in
+if (!isset($_SESSION['user_id'])) {
+    header("Location: login.php");
+    exit();
+}
+
+// Include database connection file
+include 'db_connection.php';
+
+// Initialize variables
+$error_message = '';
+$form_submitted = false;
+
+// Handle form submission
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['item_name'], $_POST['description'])) {
+    // Retrieve form data
+    $item_name = $_POST['item_name'];
+    $description = $_POST['description'];
+    $category = $_POST['category'];
+    $item_status = $_POST['item_status'];
+    $budget = $_POST['price']; // in form it's still named 'price'
+    $name = $_POST['name'];
+    $email = $_POST['email'];
+    $phone = $_POST['phonenum'];
+    $user_id = $_SESSION['user_id']; // Get user ID from session
+
+    // Basic validation
+    if (
+        empty($item_name) || empty($description) || empty($category) ||
+        empty($item_status) || empty($budget) || empty($name) || empty($email) || empty($phone)
+    ) {
+        $error_message = 'Please fill in all the required fields.';
+    } elseif (!is_numeric($budget)) {
+        $error_message = 'Please enter a valid budget.';
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $error_message = 'Please enter a valid email address.';
+    } elseif (!preg_match('/^[0-9]{9,15}$/', $phone)) {
+        $error_message = 'Please enter a valid phone number.';
+    } else {
+
+        // Store the form data in session instead of inserting it
+        $_SESSION['form_type'] = 'buy';
+        $_SESSION['buy_data'] = [
+            'item_name'   => $item_name,
+            'category'    => $category,
+            'item_status' => $item_status,
+            'budget'      => $budget,
+            'description' => $description,
+            'name'        => $name,
+            'email'       => $email,
+            'phone'       => $phone,
+            'user_id'     => $user_id
+        ];
+
+        // Redirect to the upload page
+        header("Location: upload.php");
+        exit();
+    }
+}
+$con->close();
+?>
+
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Report Item - UniKL Serene</title>
+    <style>
+        /* Basic reset and styling */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            display: flex;
+            min-height: 100vh;
+            background-color: #f5f8fa;
+            color: #333;
+            flex-direction: column;
+        }
+
+        .content {
+            margin-left: 250px;
+            padding: 30px;
+            flex: 1;
+            background-color: #f5f8fa;
+            margin-top: 75px;
+            transition: margin-left 0.3s ease;
+        }
+
+        .form-section {
+            width: 100%;
+            max-width: 1000px;
+            margin: -60px auto 100px;
+            padding: 40px;
+            background: rgba(255, 255, 255, 0.85);
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            color: #58afc9;
+            margin-bottom: 20px;
+            text-align: center;
+            font-size: 26px;
+        }
+
+        h2 {
+            color: #58afc9;
+            margin-bottom: 20px;
+            text-align: center;
+            font-size: 26px;
+        }
+
+        label {
+            display: block;
+            margin-top: 20px;
+            margin-bottom: 8px;
+            font-weight: bold;
+            font-size: 18px;
+        }
+
+        input[type="text"],
+        input[type="email"],
+        input[type="date"],
+        select {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 15px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+
+        .post-type {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .post-button {
+            flex: 1;
+        }
+
+        .post-button button {
+            width: 100%;
+            padding: 10px;
+            background-color: #58afc9;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .post-button button.selected {
+            background-color: #869fa7;
+            /* Change to a selected color */
+            color: white;
+        }
+
+        .post-button button:hover:not(.selected) {
+            background-color: #cae5ee;
+            /* Hover effect only for non-selected buttons */
+            color: #f5f8fa;
+        }
+
+        .continue-button {
+            display: flex;
+            justify-content: center;
+            margin-top: 30px;
+        }
+
+        button[type="submit"],
+        .next-button {
+            background-color: #58afc9;
+            color: white;
+            padding: 12px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            width: 200px;
+            font-size: 18px;
+            transition: background-color 0.3s;
+            margin-top: 20px;
+        }
+
+        button[type="submit"]:hover,
+        .next-button:hover {
+            background-color: #bdd5e7;
+            color: #f5f8fa;
+        }
+
+        button[type="submit"]:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        .return-button {
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #58afc9;
+            text-decoration: none;
+            cursor: pointer;
+            padding: 10px 20px;
+            background-color: white;
+            /* Change background if needed */
+            border: 1px solid #58afc9;
+            border-radius: 5px;
+            font-size: 16px;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .return-button:hover {
+            background-color: #58afc9;
+            color: white;
+        }
+
+        .continue-button {
+            display: flex;
+            justify-content: center;
+            margin-top: 20px;
+        }
+
+        .big-textarea {
+            width: 100%;
+            height: 150px;
+            padding: 10px;
+            font-size: 1rem;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            resize: vertical;
+            /* Allows the user to resize vertically only */
+            box-sizing: border-box;
+        }
+
+        .input-wrapper {
+            position: relative;
+            width: 100%;
+        }
+
+        .rm-prefix {
+            position: absolute;
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 1rem;
+            color: #555;
+        }
+
+        .input-wrapper input {
+            width: 100%;
+            padding-left: 40px;
+            /* Leave space for "RM" */
+            height: 35px;
+            font-size: 1rem;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            box-sizing: border-box;
+        }
+    </style>
+    <script>
+        // Function to handle the selection of post type (Sell, Exchange, Buy)
+        function selectMarketplacePostType(type, button) {
+            document.getElementById('post_type').value = type;
+
+            const buttons = document.querySelectorAll('.post-button button');
+            buttons.forEach(btn => {
+                btn.classList.remove('selected');
+            });
+
+            button.classList.add('selected');
+        }
+
+        // Handle form submission of "Marketplace Item" form
+        window.onload = function() {
+            const marketplaceForm = document.getElementById("marketplace-item-form");
+
+            if (marketplaceForm) {
+                marketplaceForm.addEventListener("submit", function(event) {
+                    const isValid = [...this.elements].every(input => {
+                        if (input.type !== "submit" && input.willValidate !== false) {
+                            return input.checkValidity();
+                        }
+                        return true;
+                    });
+
+                    if (!isValid) {
+                        event.preventDefault(); // Prevent submission if not valid
+                        alert("Please complete all required fields correctly.");
+                    } else {
+                        // Optional: show a confirmation message
+                        alert("Marketplace item submitted successfully!");
+                        // Let the form submit naturally (no preventDefault here)
+                    }
+                });
+            }
+        };
+    </script>
+
+</head>
+
+<body>
+    <?php include 'headernmenu.php'; ?>
+
+    <!-- Main Content Area -->
+    <div class="content" id="content">
+        <!-- Report Item Form Section -->
+        <!-- Marketplace Item Form Section -->
+        <div class="form-section">
+            <form id="marketplace-item-form" method="POST" action="market-buy.php">
+                <h1>Buy Item Inquiry</h1>
+
+                <!-- Category -->
+                <label for="category">Category:</label>
+                <select id="category" name="category" required>
+                    <option value="" disabled selected>Select a category</option>
+                    <option value="Electronic">Electronic</option>
+                    <option value="Clothing">Clothing</option>
+                    <option value="Book">Book</option>
+                    <option value="Accessories">Accessories</option>
+                    <option value="Others">Others</option>
+                </select>
+
+                <!-- Item Name -->
+                &nbsp;<label for="item_name">Item Name:</label>
+                <input type="text" id="item_name" name="item_name" required>
+
+                <!-- New or Used -->
+                <label for="item_status">Preferred Condition:</label>
+                <select id="item_status" name="item_status" required>
+                    <option value="" disabled selected>Select status</option>
+                    <option value="new">New</option>
+                    <option value="used">Used</option>
+                </select>
+
+                <!-- Price -->
+                <div class="price-input">
+                    <label for="price">Budget (RM):</label>
+                    <div class="input-wrapper">
+                        <span class="rm-prefix"><strong>RM</strong></span>
+                        <input type="number" step="0.01" id="price" name="price" placeholder="00.00" required>
+                    </div>
+                </div>
+
+                <!-- Description -->
+                <label for="description">Description:</label>
+                <textarea id="description" name="description" class="big-textarea" required></textarea>
+        </div>
+
+        <div class="form-section">
+
+            <h2>User Info</h2>
+            <label for="name">Your Name:</label>
+            <input type="text" id="name" name="name" required>
+
+            <label for="email">Email:</label>
+            <input type="email" id="email" name="email" required>
+
+            <label for="phonenum">Phone Number:</label>
+            <input type="text" id="phonenum" name="phonenum" required>
+
+            <button type="submit">Submit</button>
+        </div>
+        </form>
+    </div>
+
+    </div>
+</body>
+
+</html>

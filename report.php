@@ -1,0 +1,304 @@
+<?php
+// Start the session
+session_start();
+
+// Check if the user is logged in
+if (!isset($_SESSION['user_id'])) {
+    header("Location: login.php");
+    exit();
+}
+
+// Include database connection file
+include 'db_connection.php';
+
+// Initialize variables
+$error_message = '';
+$form_submitted = false;
+
+// Handle form submission
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['item_name'], $_POST['location'], $_POST['date'])) {
+    $category = $_POST['category'];
+    $item_name = $_POST['item_name'];
+    $post_type = $_POST['post_type'];
+    $location = $_POST['location'];
+    $date = $_POST['date'];
+    $name = $_POST['name'];
+    $email = $_POST['email'];
+    $phonenum = $_POST['phonenum'];
+    $user_name = $_SESSION['user_name'];
+    $user_id = $_SESSION['user_id'];
+
+    // Convert date to the correct format for MySQL
+    $date_obj = DateTime::createFromFormat('Y-m-d', $date);
+    $formatted_date = $date_obj ? $date_obj->format('Y-m-d') : null;
+
+    if (
+        empty($category) || empty($item_name) || empty($post_type) ||
+        empty($location) || empty($formatted_date) ||
+        empty($name) || empty($email) || empty($phonenum)
+    ) {
+        $error_message = 'Please fill in all the required fields.';
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $error_message = 'Please enter a valid email address.';
+    } else {
+        $_SESSION['form_type'] = 'lost_found';
+        $_SESSION['lost_data'] = [
+            'category' => $category,
+            'item_name' => $item_name,
+            'post_type' => $post_type,
+            'location' => $location,
+            'date' => $formatted_date,
+            'name' => $name,
+            'email' => $email,
+            'phonenum' => $phonenum,
+            'user_id' => $_SESSION['user_id']
+        ];
+
+
+
+        // Redirect to the upload page
+        header("Location: upload.php");
+        exit();
+    }
+}
+
+$con->close();
+?>
+
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Report Item - UniKL Serene</title>
+    <style>
+        /* Basic reset and styling */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            display: flex;
+            min-height: 100vh;
+            background-color: #f5f8fa;
+            color: #333;
+            flex-direction: column;
+        }
+
+        .content {
+            margin-left: 250px;
+            padding: 30px;
+            flex: 1;
+            background-color: #f5f8fa;
+            margin-top: 75px;
+            transition: margin-left 0.3s ease;
+        }
+
+        .form-section {
+            width: 100%;
+            max-width: 1000px;
+            margin: -60px auto 100px;
+            padding: 40px;
+            background: rgba(255, 255, 255, 0.85);
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            color: #58afc9;
+            margin-bottom: 20px;
+            text-align: center;
+            font-size: 28px;
+        }
+
+        label {
+            display: block;
+            margin-top: 20px;
+            margin-bottom: 8px;
+            font-weight: bold;
+            font-size: 18px;
+        }
+
+        input[type="text"],
+        input[type="email"],
+        input[type="date"],
+        select {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 15px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+
+        .post-type {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .post-button {
+            flex: 1;
+        }
+
+        .post-button button {
+            width: 100%;
+            padding: 10px;
+            background-color: #58afc9;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .post-button button.selected {
+            background-color: #869fa7;
+            /* Change to a selected color */
+            color: white;
+        }
+
+        .post-button button:hover:not(.selected) {
+            background-color: #cae5ee;
+            /* Hover effect only for non-selected buttons */
+            color: #f5f8fa;
+        }
+
+        .continue-button {
+            display: flex;
+            justify-content: center;
+            margin-top: 30px;
+        }
+
+        button[type="submit"],
+        .next-button {
+            background-color: #58afc9;
+            color: white;
+            padding: 12px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            width: 200px;
+            font-size: 18px;
+            transition: background-color 0.3s;
+        }
+
+        button[type="submit"]:hover,
+        .next-button:hover {
+            background-color: #bdd5e7;
+            color: #f5f8fa;
+        }
+
+        button[type="submit"]:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        .return-button {
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #58afc9;
+            text-decoration: none;
+            cursor: pointer;
+            padding: 10px 20px;
+            background-color: white;
+            /* Change background if needed */
+            border: 1px solid #58afc9;
+            border-radius: 5px;
+            font-size: 16px;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .return-button:hover {
+            background-color: #58afc9;
+            color: white;
+        }
+
+        .continue-button {
+            display: flex;
+            justify-content: center;
+            margin-top: 20px;
+        }
+    </style>
+
+    <script>
+        window.onload = function() {
+            const reportForm = document.getElementById("report-item-form");
+
+            if (reportForm) {
+                reportForm.addEventListener("submit", function(event) {
+                    const isValid = [...this.elements].every(input => {
+                        if (input.type !== "submit" && input.willValidate !== false) {
+                            return input.checkValidity();
+                        }
+                        return true;
+                    });
+
+                    if (!isValid) {
+                        event.preventDefault();
+                        alert("Please complete all required fields correctly.");
+                    } else {
+                        alert("Report form submitted successfully!");
+                    }
+                });
+            }
+        };
+    </script>
+
+<body>
+    <?php include 'headernmenu.php'; ?>
+    <div class="content" id="content">
+        <div class="form-section">
+            <form action="report.php" method="POST">
+                <h1>Report Lost/Found Item</h1>
+
+                <label for="category">Category:</label>
+                <select id="category" name="category" required>
+                    <option value="" disabled selected>Select a category</option>
+                    <option value="Electronic">Electronic</option>
+                    <option value="Clothing">Clothing</option>
+                    <option value="Book">Book</option>
+                    <option value="Accessories">Accessories</option>
+                    <option value="Others">Others</option>
+                </select>
+
+                <label for="item_name">Item Name:</label>
+                <input type="text" id="item_name" name="item_name" required>
+
+                <label>Post Type:</label>
+                <label><input type="radio" name="post_type" value="Found" required> Found</label>
+                <label><input type="radio" name="post_type" value="Lost" required> Lost</label>
+
+                <label for="location">Location:</label>
+                <input type="text" id="location" name="location" required>
+
+                <label for="date">Date:</label>
+                <input type="date" id="date" name="date" required>
+        </div>
+
+        <div class="form-section">
+            <h2>User Info</h2>
+            <label for="name">Your Name:</label>
+            <input type="text" id="name" name="name" required>
+
+            <label for="email">Email:</label>
+            <input type="email" id="email" name="email" required>
+
+            <label for="phonenum">Phone Number:</label>
+            <input type="text" id="phonenum" name="phonenum" required>
+
+            <button type="submit">Submit</button>
+        </div>
+        </form>
+    </div>
+</body>
+
+</html>
